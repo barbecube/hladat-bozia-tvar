@@ -135,11 +135,10 @@ footer a{color:var(--muted)}
     $('season').value = d.sk;
     fillDays(d.sk);
     $('dayList').value = String(cur);
-    $('prev').disabled = cur === 0; $('next').disabled = cur === days.length - 1;
     if (location.hash.slice(1) !== d.h) history.replaceState(null, '', '#' + d.h);
     document.title = d.t + ' – Hľadať Božiu tvár';
   }
-  function show(i, date){ cur = Math.max(0, Math.min(days.length - 1, i)); curDate = date ?? null; if (curDate !== null) $('pick').value = iso(curDate); render(); window.scrollTo(0, 0); }
+  function show(i, date){ cur = ((i % days.length) + days.length) % days.length; curDate = date ?? null; if (curDate !== null) $('pick').value = iso(curDate); render(); window.scrollTo(0, 0); }
   function showDate(t){ const k = keyFor(t); show(byKey[k] ?? 0, t); }
 
   // ---------- browse ----------
