@@ -114,7 +114,7 @@ footer a{color:var(--muted)}
   // ---------- render ----------
   let cur = 0, curDate = null;
   function frame(seg, label){
-    const h = Math.min(2400, 330 + seg.n * 62);
+    const h = Math.min(3200, 520 + seg.n * 75);
     return `<div class="frame"><iframe style="height:${h}px" src="${SSV(seg.c)}" title="${esc(label)} (SSV)" loading="lazy"></iframe></div>`;
   }
   function render(){
