@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hľadať Božiu tvár</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:wght@400;500;600&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#fbfaf7,#14161a);--ink:light-dark(#22201c,#ece8e0);
+  --muted:light-dark(#6d675d,#a39d92);--line:light-dark(#e4dfd4,#2c2f35);
+  --acc:light-dark(#2f6b4f,#7fc4a0);--card:light-dark(#fff,#1c1f24)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Source Sans 3",system-ui,sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:24px 16px 80px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding-bottom:16px;border-bottom:1px solid var(--line)}
+.brand{font:600 20px/1.2 "EB Garamond",Georgia,serif;margin-right:auto}
+.btn,select,input[type=date]{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);font:inherit;font-size:16px;text-decoration:none;display:inline-flex;align-items:center;cursor:pointer}
+.btn:hover,select:hover{border-color:var(--acc)}
+.btn:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+header.day{padding:28px 0 8px}
+.season{color:var(--acc);font-weight:600;margin:0 0 4px}
+h1{font:500 clamp(30px,6vw,44px)/1.08 "EB Garamond",Georgia,serif;margin:0 0 6px;text-wrap:balance}
+.date{color:var(--muted);margin:0}
+.nav{display:flex;justify-content:space-between;gap:10px;margin:18px 0 0}
+section{padding:24px 0;border-top:1px solid var(--line)}
+h2{font:600 25px/1.2 "EB Garamond",Georgia,serif;margin:0 0 2px}
+.ref{color:var(--muted);margin:0 0 12px}
+.quiet{color:var(--muted);font-style:italic;text-align:center;padding:18px 0;border-top:1px solid var(--line);margin:0}
+.frame{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff;margin-top:10px}
+.frame iframe{display:block;width:100%;border:0}
+.open{font-size:15px;margin:8px 0 0}
+a{color:var(--acc)}
+.note{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.note p{margin:0 0 10px}.note p:last-child{margin:0}
+.lp{font-family:"EB Garamond",Georgia,serif;font-size:20px;line-height:1.5}
+.browse{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+footer{color:var(--muted);font-size:14px;padding-top:28px;border-top:1px solid var(--line)}
+footer a{color:var(--muted)}
+@media(max-width:600px){.brand{width:100%}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar">
+    <div class="brand">Hľadať Božiu tvár</div>
+    <button class="btn" id="today" type="button">Dnes</button>
+    <input type="date" id="pick" aria-label="Vybrať dátum">
+  </div>
+  <div class="browse">
+    <select id="season" aria-label="Obdobie"></select>
+    <select id="dayList" aria-label="Deň"></select>
+  </div>
+
+  <header class="day">
+    <p class="season" id="dSeason"></p>
+    <h1 id="dTitle"></h1>
+    <p class="date" id="dDate"></p>
+    <div class="nav">
+      <button class="btn" id="prev" type="button">← Predchádzajúci</button>
+      <button class="btn" id="next" type="button">Nasledujúci →</button>
+    </div>
+  </header>
+
+  <main id="day"></main>
+
+  <footer>
+    <p>Biblické texty sa zobrazujú priamo z <a href="https://www.bible.com/sk/versions/163-ssv">bible.com – Sväté písmo, katolícky preklad (SSV)</a>. Ak sa text v rámčeku nezobrazí, použite odkaz pod ním.</p>
+    <p>Poradie a výber textov podľa knihy <em>Seeking God's Face</em> (Philip F. Reinders, Faith Alive Christian Resources; webová verzia <a href="https://seekinggodsface.org">seekinggodsface.org</a>, ReFrame Ministries). Zamyslenia a modlitby nájdete v pôvodnom znení na ich stránke.</p>
+  </footer>
+</div>
+
+<script src="data.js"></script>
+<script>
+{
+  const D = window.SGF;               // {days:[...], seasons:[...]}
+  const days = D.days;
+  const byKey = Object.fromEntries(days.map((d, i) => [d.k, i]));
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const SSV = c => 'https://www.bible.com/sk/bible/163/' + c + '.SSV';
+  const NAMES = {inv:'Pozvanie', song:'Biblická pieseň', read:'Biblické čítanie', bless:'Požehnanie'};
+
+  // ---------- liturgical calendar: date -> day key ----------
+  const DAY = 864e5;
+  const utc = (y, m, d) => Date.UTC(y, m, d);
+  function easter(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31),da=((h+l-7*m+114)%31)+1;return utc(y,mo-1,da)}
+  function adventStart(y){const c=utc(y,11,25),w=new Date(c).getUTCDay();return c-((w===0?7:w)+21)*DAY}
+  const L = D.lists;
+  function keyFor(t){
+    const dt = new Date(t), y = dt.getUTCFullYear(), m = dt.getUTCMonth(), d = dt.getUTCDate();
+    const adv = adventStart(y);
+    if (t >= adv) {
+      if (m === 11 && d === 24) return L.eve;
+      if (m === 11 && d >= 25) return L.christmas[d - 25];
+      return L.advent[Math.round((t - adv) / DAY)];
+    }
+    if (m === 0 && d <= 5) return L.christmas[7 + d - 1];
+    const e = easter(y), ash = e - 46 * DAY;
+    if (t < ash) return L.epiphany[Math.min(L.epiphany.length - 1, Math.round((t - utc(y, 0, 6)) / DAY))];
+    if (t < e) return L.lent[Math.round((t - ash) / DAY)];
+    if (t < e + 50 * DAY) return L.easter[Math.round((t - e) / DAY)];
+    const trin = e + 56 * DAY;
+    if (t < trin) return L.ot[1][Math.round((t - e) / DAY) - 50];
+    const n = Math.round((t - trin) / DAY), k = Math.floor(n / 7), S = Math.round((adv - trin) / DAY / 7);
+    const wk = k === S - 1 ? 28 : k + 2;
+    return L.ot[wk][n % 7];
+  }
+  function todayUTC(){const n=new Date();return utc(n.getFullYear(),n.getMonth(),n.getDate())}
+  const fmt = t => new Date(t).toLocaleDateString('sk-SK', {timeZone:'UTC', weekday:'long', day:'numeric', month:'long', year:'numeric'});
+  const iso = t => new Date(t).toISOString().slice(0, 10);
+
+  // ---------- render ----------
+  let cur = 0, curDate = null;
+  function frame(seg, label){
+    const h = Math.min(2400, 330 + seg.n * 62);
+    return `<div class="frame"><iframe style="height:${h}px" src="${SSV(seg.c)}" title="${esc(label)} (SSV)" loading="lazy"></iframe></div>`;
+  }
+  function render(){
+    const d = days[cur];
+    $('dSeason').textContent = d.s;
+    $('dTitle').textContent = d.t;
+    $('dDate').textContent = curDate !== null ? fmt(curDate) : '';
+    const out = [];
+    for (const p of d.p) {
+      if (p.q) { out.push('<p class="quiet">Ticho</p>'); continue; }
+      if (p.x === 'dwell') { out.push(`<section><h2>Zotrvanie</h2><div class="note"><p>Uvedom si, že si v Božej prítomnosti, a znovu si pomaly prečítaj text. Zastav sa pri slove alebo vete, ktorá ťa oslovila, a odpovedz Bohu v modlitbe.</p></div></section>`); continue; }
+      if (p.x === 'lp') { out.push(`<section><h2>Otčenáš</h2><div class="note lp"><p>Otče náš, ktorý si na nebesiach, posväť sa meno tvoje, príď kráľovstvo tvoje, buď vôľa tvoja ako v nebi, tak i na zemi. Chlieb náš každodenný daj nám dnes a odpusť nám naše viny, ako i my odpúšťame svojim vinníkom, a neuveď nás do pokušenia, ale zbav nás zlého. Amen.</p></div></section>`); continue; }
+      if (p.x === 'orig') { out.push(`<section><h2>${p.lp ? 'Voľná modlitba · Modlitba' : 'Voľná modlitba · Modlitba'}</h2><div class="note"><p>Námety na modlitbu a modlitbu dňa${p.hc ? ' (Heidelberský katechizmus, ' + esc(p.hc.replace('HC ', 'otázka ')) + ')' : ''} nájdete v pôvodnom znení na stránke Seeking God's Face.</p><p><a class="btn" href="https://seekinggodsface.org/${esc(d.k)}" target="_blank" rel="noopener">Otvoriť pôvodný deň ↗</a></p></div></section>`); continue; }
+      const name = NAMES[p.x];
+      out.push(`<section><h2>${name}</h2><p class="ref">${esc(p.r)}</p>${p.g.map(g => frame(g, name)).join('')}<p class="open">${p.g.map(g => `<a href="${SSV(g.c)}" target="_blank" rel="noopener">Otvoriť ${esc(g.r)} na bible.com ↗</a>`).join(' · ')}</p></section>`);
+    }
+    $('day').innerHTML = out.join('');
+    $('season').value = d.sk;
+    fillDays(d.sk);
+    $('dayList').value = String(cur);
+    $('prev').disabled = cur === 0; $('next').disabled = cur === days.length - 1;
+    if (location.hash.slice(1) !== d.h) history.replaceState(null, '', '#' + d.h);
+    document.title = d.t + ' – Hľadať Božiu tvár';
+  }
+  function show(i, date){ cur = Math.max(0, Math.min(days.length - 1, i)); curDate = date ?? null; if (curDate !== null) $('pick').value = iso(curDate); render(); window.scrollTo(0, 0); }
+  function showDate(t){ const k = keyFor(t); show(byKey[k] ?? 0, t); }
+
+  // ---------- browse ----------
+  $('season').innerHTML = D.seasons.map(s => `<option value="${s.k}">${esc(s.n)}</option>`).join('');
+  function fillDays(sk){
+    $('dayList').innerHTML = days.map((d, i) => d.sk === sk ? `<option value="${i}">${esc(d.t)}</option>` : '').join('');
+  }
+  $('season').addEventListener('change', e => { const i = days.findIndex(d => d.sk === e.target.value); show(i); });
+  $('dayList').addEventListener('change', e => show(+e.target.value));
+  $('prev').addEventListener('click', () => curDate !== null ? showDate(curDate - DAY) : show(cur - 1));
+  $('next').addEventListener('click', () => curDate !== null ? showDate(curDate + DAY) : show(cur + 1));
+  $('today').addEventListener('click', () => showDate(todayUTC()));
+  $('pick').addEventListener('change', e => { if (e.target.value) { const [y, m, d] = e.target.value.split('-').map(Number); showDate(utc(y, m - 1, d)); } });
+  window.addEventListener('hashchange', () => { const i = days.findIndex(d => d.h === location.hash.slice(1)); if (i >= 0 && i !== cur) show(i); });
+
+  const start = days.findIndex(d => d.h === location.hash.slice(1));
+  if (start >= 0) show(start); else showDate(todayUTC());
+  window.__keyFor = keyFor;
+}
+</script>
+</body>
+</html>
