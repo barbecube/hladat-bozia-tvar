@@ -1,6 +1,7 @@
 ﻿param([string]$Dir, [string]$Out)
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\parse-lib.ps1"
+. "$PSScriptRoot\conf-lib.ps1"
 $counts = Get-Content "$Dir\counts.json" -Raw -Encoding UTF8 | ConvertFrom-Json
 function Cnt($code, $i) { $v = $counts.$code; if ($v) { return [int]$v[$i] } else { return -1 } }
 
@@ -91,15 +92,15 @@ foreach ($d in $ordered) {
     if ($x -match '^Week (\d+)$') { $mid += "$($matches[1]). týždeň" } elseif ($x -eq 'Holy Week') { $mid += 'Veľký týždeň' } else { throw "mid? $x" }
   }
   if ($last -match '^Day (\d+)$') { $t = "$($matches[1]). deň" } elseif ($special.ContainsKey($last)) { $t = $special[$last] } else { throw "title? $last" }
-  $parts = @(); $hc = $null
-  foreach ($p in $d.parts) { if ($p.s -eq 'Prayer' -and $p.ref) { $hc = $p.ref } }
+  $parts = @()
   foreach ($p in $d.parts) {
     switch ($p.s) {
       'Quiet' { $parts += @{q=1} }
       'Dwelling' { $parts += @{x='dwell'} }
-      'Free Prayer' { $parts += @{x='orig'; hc=$hc} }
+      'Free Prayer' { $parts += @{x='orig'} }
+      # the day's prayer is based on a confession; show that confession's text (confessions.js)
+      'Prayer' { if ($p.ref) { $cu = ConfUnits $p.ref; $parts += @{x='conf'; r=$p.ref; c=[string[]]$cu} } }
       "The Lord's Prayer" { $parts += @{x='lp'} }
-      'Prayer' { }
       default {
         if (-not $secMap.ContainsKey($p.s)) { throw "section? $($p.s)" }
         $g = Segs $p.ref

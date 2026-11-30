@@ -44,6 +44,15 @@ a{color:var(--acc)}
 .note{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
 .note p{margin:0 0 10px}.note p:last-child{margin:0}
 .lp{font-family:"EB Garamond",Georgia,serif;font-size:20px;line-height:1.5}
+.conf{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-top:12px}
+.conf h3{font:600 19px/1.25 "EB Garamond",Georgia,serif;margin:0 0 8px}
+.conf p{margin:0 0 10px}
+.conf .ct{font-style:italic;color:var(--muted)}
+.conf .cq{font-weight:600}
+.conf details{border-top:1px solid var(--line);padding-top:8px;margin-top:4px}
+.conf summary{cursor:pointer;color:var(--acc);min-height:44px;display:flex;align-items:center}
+.conf .src,.small{font-size:14px;color:var(--muted)}
+.small{margin:12px 0 0}
 .browse{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
 footer{color:var(--muted);font-size:14px;padding-top:28px;border-top:1px solid var(--line)}
 footer a{color:var(--muted)}
@@ -83,6 +92,7 @@ footer a{color:var(--muted)}
 </div>
 
 <script src="data.js"></script>
+<script src="confessions.js"></script>
 <script>
 {
   const D = window.SGF;               // {days:[...], seasons:[...]}
@@ -128,6 +138,29 @@ footer a{color:var(--muted)}
     const h = Math.min(3200, 520 + seg.n * 75);
     return `<div class="frame"><iframe style="height:${h}px" src="${SSV(seg.c)}" title="${esc(label)} (SSV)" loading="lazy"></iframe></div>`;
   }
+  // ---------- confessions (text the day's prayer is based on) ----------
+  const CONF = window.SGF_CONF || { units: {}, sources: {} };
+  const capsFix = t => t && t === t.toUpperCase() ? t.charAt(0) + t.slice(1).toLowerCase() : t;
+  function confBody(v, lang){
+    const sk = lang === 'sk', h = [];
+    if (v.title) h.push(`<p class="ct">${esc(sk ? v.title : capsFix(v.title))}</p>`);
+    if (v.q) h.push(`<p class="cq">${sk ? 'Otázka' : 'Question'}: ${esc(v.q)}</p><p>${sk ? 'Odpoveď' : 'Answer'}: ${esc(v.a)}</p>`);
+    if (v.text) h.push(`<p>${esc(v.text)}</p>`);
+    if (v.sections) for (const s of v.sections) h.push(`<p><b>${s.n}.</b> ${esc(s.text)}</p>`);
+    return h.join('');
+  }
+  function confSection(p){
+    const items = p.c.map(id => {
+      const u = CONF.units[id];
+      if (!u) return `<div class="conf"><h3>${esc(id)}</h3></div>`;
+      const src = CONF.sources[id.split(' ')[0]] || {};
+      return `<div class="conf"><h3>${esc(u.l)}</h3>${confBody(u.sk, 'sk')}
+        <details><summary>Anglický originál</summary><div lang="en">${confBody(u.en, 'en')}</div>
+        <p class="src">Zdroj: <a href="${esc(src.u || '#')}" target="_blank" rel="noopener">${esc(src.n || '')}</a></p></details></div>`;
+    }).join('');
+    return `<section><h2>Z vyznaní viery</h2><p class="ref">Modlitba dňa vychádza z tohto textu (${esc(p.r)})</p>${items}<p class="small">Neoficiálny slovenský preklad z historického anglického znenia.</p></section>`;
+  }
+
   function render(){
     const d = days[cur];
     $('dSeason').textContent = d.s;
@@ -138,7 +171,8 @@ footer a{color:var(--muted)}
       if (p.q) { out.push('<p class="quiet">Ticho</p>'); continue; }
       if (p.x === 'dwell') { out.push(`<section><h2>Zotrvanie</h2><div class="note"><p>Uvedom si, že si v Božej prítomnosti, a znovu si pomaly prečítaj text. Zastav sa pri slove alebo vete, ktorá ťa oslovila, a odpovedz Bohu v modlitbe.</p></div></section>`); continue; }
       if (p.x === 'lp') { out.push(`<section><h2>Otčenáš</h2><div class="note lp"><p>Otče náš, ktorý si na nebesiach, posväť sa meno tvoje, príď kráľovstvo tvoje, buď vôľa tvoja ako v nebi, tak i na zemi. Chlieb náš každodenný daj nám dnes a odpusť nám naše viny, ako i my odpúšťame svojim vinníkom, a neuveď nás do pokušenia, ale zbav nás zlého. Amen.</p></div></section>`); continue; }
-      if (p.x === 'orig') { out.push(`<section><h2>${p.lp ? 'Voľná modlitba · Modlitba' : 'Voľná modlitba · Modlitba'}</h2><div class="note"><p>Námety na modlitbu a modlitbu dňa${p.hc ? ' (Heidelberský katechizmus, ' + esc(p.hc.replace('HC ', 'otázka ')) + ')' : ''} nájdete v pôvodnom znení na stránke Seeking God's Face.</p><p><a class="btn" href="https://seekinggodsface.org/${esc(d.k)}" target="_blank" rel="noopener">Otvoriť pôvodný deň ↗</a></p></div></section>`); continue; }
+      if (p.x === 'orig') { out.push(`<section><h2>Voľná modlitba · Modlitba dňa</h2><div class="note"><p>Námety na modlitbu a modlitbu dňa nájdete v pôvodnom znení na stránke Seeking God's Face.</p><p><a class="btn" href="https://seekinggodsface.org/${esc(d.k)}" target="_blank" rel="noopener">Otvoriť pôvodný deň ↗</a></p></div></section>`); continue; }
+      if (p.x === 'conf') { out.push(confSection(p)); continue; }
       const name = NAMES[p.x];
       out.push(`<section><h2>${name}</h2><p class="ref">${esc(p.r)}</p>${p.g.map(g => frame(g, name)).join('')}<p class="open">${p.g.map(g => `<a href="${SSV(g.c)}" target="_blank" rel="noopener">Otvoriť ${esc(g.r)} na bible.com ↗</a>`).join(' · ')}</p></section>`);
     }

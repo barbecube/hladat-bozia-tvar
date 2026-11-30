@@ -1,8 +1,8 @@
 // Service worker: keeps the app's own files on the phone so it opens without waiting.
 // Network first (always the newest version when online), stored copy when offline.
 // Bible texts come from bible.com in iframes and are never stored here.
-const CACHE = 'hbt-v1';
-const FILES = ['./', './index.html', './data.js', './manifest.webmanifest',
+const CACHE = 'hbt-v2';
+const FILES = ['./', './index.html', './data.js', './confessions.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png',
   './icons/apple-touch-icon.png', './icons/favicon-32.png'];
 
