@@ -135,7 +135,6 @@ footer a{color:var(--muted)}
     $('season').value = d.sk;
     fillDays(d.sk);
     $('dayList').value = String(cur);
-    if (location.hash.slice(1) !== d.h) history.replaceState(null, '', '#' + d.h);
     document.title = d.t + ' – Hľadať Božiu tvár';
   }
   function show(i, date){ cur = ((i % days.length) + days.length) % days.length; curDate = date ?? null; if (curDate !== null) $('pick').value = iso(curDate); render(); window.scrollTo(0, 0); }
@@ -154,8 +153,16 @@ footer a{color:var(--muted)}
   $('pick').addEventListener('change', e => { if (e.target.value) { const [y, m, d] = e.target.value.split('-').map(Number); showDate(utc(y, m - 1, d)); } });
   window.addEventListener('hashchange', () => { const i = days.findIndex(d => d.h === location.hash.slice(1)); if (i >= 0 && i !== cur) show(i); });
 
-  const start = days.findIndex(d => d.h === location.hash.slice(1));
-  if (start >= 0) show(start); else showDate(todayUTC());
+  // Always open on today's day; drop any day stored in the address by older versions.
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  let openedOn = todayUTC();
+  showDate(openedOn);
+  // If the page stays open past midnight and the reader is still on "today", move to the new day.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    const now = todayUTC();
+    if (now !== openedOn) { const wasToday = curDate === openedOn; openedOn = now; if (wasToday) showDate(now); }
+  });
   window.__keyFor = keyFor;
 }
 </script>
