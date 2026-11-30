@@ -4,6 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hľadať Božiu tvár</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#2f6b4f">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Božia tvár">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:wght@400;500;600&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -38,6 +47,7 @@ a{color:var(--acc)}
 .browse{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
 footer{color:var(--muted);font-size:14px;padding-top:28px;border-top:1px solid var(--line)}
 footer a{color:var(--muted)}
+[hidden]{display:none!important}
 @media(max-width:600px){.brand{width:100%}}
 </style>
 </head>
@@ -45,6 +55,7 @@ footer a{color:var(--muted)}
 <div class="wrap">
   <div class="bar">
     <div class="brand">Hľadať Božiu tvár</div>
+    <button class="btn" id="install" type="button" hidden>Inštalovať</button>
     <button class="btn" id="today" type="button">Dnes</button>
     <input type="date" id="pick" aria-label="Vybrať dátum">
   </div>
@@ -164,6 +175,18 @@ footer a{color:var(--muted)}
     if (now !== openedOn) { const wasToday = curDate === openedOn; openedOn = now; if (wasToday) showDate(now); }
   });
   window.__keyFor = keyFor;
+
+  // ---------- installable app ----------
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  let installEvt = null;
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; $('install').hidden = false; });
+  window.addEventListener('appinstalled', () => { installEvt = null; $('install').hidden = true; });
+  $('install').addEventListener('click', async () => {
+    if (!installEvt) return;
+    installEvt.prompt();
+    try { await installEvt.userChoice; } catch (err) {}
+    installEvt = null; $('install').hidden = true;
+  });
 }
 </script>
 </body>
