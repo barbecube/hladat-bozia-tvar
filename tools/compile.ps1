@@ -93,13 +93,15 @@ foreach ($d in $ordered) {
   }
   if ($last -match '^Day (\d+)$') { $t = "$($matches[1]). deň" } elseif ($special.ContainsKey($last)) { $t = $special[$last] } else { throw "title? $last" }
   $parts = @()
+  # the day's prayer (on seekinggodsface.org) is based on a confession; name that source in Slovak
+  $src = $null
+  foreach ($p in $d.parts) { if ($p.s -eq 'Prayer' -and $p.ref) { $src = ConfSource $p.ref } }
   foreach ($p in $d.parts) {
     switch ($p.s) {
       'Quiet' { $parts += @{q=1} }
       'Dwelling' { $parts += @{x='dwell'} }
-      'Free Prayer' { $parts += @{x='orig'} }
-      # the day's prayer is based on a confession; show that confession's text (confessions.js)
-      'Prayer' { if ($p.ref) { $cu = ConfUnits $p.ref; $parts += @{x='conf'; r=$p.ref; c=[string[]]$cu} } }
+      'Free Prayer' { if ($src) { $parts += @{x='orig'; src=$src} } else { $parts += @{x='orig'} } }
+      'Prayer' { }
       "The Lord's Prayer" { $parts += @{x='lp'} }
       default {
         if (-not $secMap.ContainsKey($p.s)) { throw "section? $($p.s)" }

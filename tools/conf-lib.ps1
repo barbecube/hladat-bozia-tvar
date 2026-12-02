@@ -1,5 +1,5 @@
 ﻿# Parses the confession references used in the "Prayer" part of seekinggodsface.org
-# into unit ids:  "HC 5", "BC 2", "WSC 7", "WLC 6", "WC 8.2", "CD 1.9", "CD 3/4.11", "NIC".
+# (the day's prayer is based on them) so the site can name the source in Slovak. Unit ids:  "HC 5", "BC 2", "WSC 7", "WLC 6", "WC 8.2", "CD 1.9", "CD 3/4.11", "NIC".
 # Separators "/", "&", "," join units; "a-b" is a range; a bare number after a dotted
 # unit (CD 1.13/14) keeps the chapter. "CD 3/4" is the combined Third/Fourth Head.
 function ConfUnits([string]$ref) {
@@ -27,6 +27,31 @@ function ConfUnits([string]$ref) {
     }
   }
   return ,$out.ToArray()
+}
+
+# Slovak caption for a whole reference, grouping units of one document:
+# "HC 105-107" -> "Heidelberský katechizmus, otázky 105–107"; "HC 53/BC 8" -> two captions joined by "; "
+function ConfSource([string]$ref) {
+  $groups = [ordered]@{}
+  foreach ($u in (ConfUnits $ref)) {
+    $m = [regex]::Match($u, '^(\w+) (?:(.+)\.)?(\d+)$')
+    $key = if ($m.Success -and $u -notmatch '^WC \d+$') { "$($m.Groups[1].Value)|$($m.Groups[2].Value)" } else { $u }
+    if (-not $groups.Contains($key)) { $groups[$key] = New-Object System.Collections.Generic.List[string] }
+    $groups[$key].Add($u)
+  }
+  $parts = foreach ($k in $groups.Keys) {
+    $us = $groups[$k]
+    if ($us.Count -eq 1) { ConfLabel $us[0]; continue }
+    $nums = @($us | ForEach-Object { [int]([regex]::Match($_, '(\d+)$').Groups[1].Value) })
+    $runs = @(); $i = 0
+    while ($i -lt $nums.Count) { $j = $i; while ($j + 1 -lt $nums.Count -and $nums[$j + 1] -eq $nums[$j] + 1) { $j++ }
+      if ($j - $i -ge 2) { $runs += "$($nums[$i])–$($nums[$j])" } else { $i..$j | ForEach-Object { $runs += "$($nums[$_])" } }; $i = $j + 1 }
+    $list = if ($runs.Count -gt 1) { ($runs[0..($runs.Count - 2)] -join ', ') + ' a ' + $runs[-1] } else { $runs[0] }
+    $one = ConfLabel $us[0]
+    $one = $one -replace 'otázka \d+$', "otázky $list" -replace 'článok \d+$', "články $list" -replace 'bod \d+$', "body $list"
+    $one
+  }
+  return ($parts -join '; ')
 }
 
 # Slovak caption for a unit id
